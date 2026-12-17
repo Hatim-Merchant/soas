@@ -1,0 +1,346 @@
+%% SmartMesh Case Study Proposal
+%% Based on IEEEtran conference template for IPVS SOAS (University of Stuttgart)
+
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage[pdftex]{graphicx}
+\usepackage{tabularx, booktabs}
+\usepackage{amsmath, amssymb}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, shapes.geometric, fit, backgrounds, calc}
+
+\hyphenation{op-tical net-works semi-conduc-tor Smart-gart Smart-Mesh}
+
+% Palette for crisp academic diagrams
+\definecolor{tierDist}{HTML}{EAF2F8}
+\definecolor{tierDistBorder}{HTML}{2471A3}
+\definecolor{tierEdge}{HTML}{E8F8F5}
+\definecolor{tierEdgeBorder}{HTML}{148F77}
+\definecolor{tierVeh}{HTML}{FEF9E7}
+\definecolor{tierVehBorder}{HTML}{B7950B}
+\definecolor{shieldRed}{HTML}{FDEDEC}
+\definecolor{shieldBorder}{HTML}{C0392B}
+\definecolor{cfmCtx}{HTML}{F4ECF7}
+\definecolor{cfmCtxBorder}{HTML}{7D3C98}
+
+\begin{document}
+
+\title{SmartMesh: A Self-Organizing V2X Architecture for Adaptive Traffic Flow and Cooperative Urban Safety in Smartgart}
+
+\author{\IEEEauthorblockN{First Author, Second Author, Third Author, Fourth Author}
+\IEEEauthorblockA{University of Stuttgart\\
+IPVS -- Self-Organizing and Adaptive Systems (Winter Term 2026/27)\\
+Email: \{first, second, third, fourth\}@stud.uni-stuttgart.de}
+}
+
+\maketitle
+\thispagestyle{plain}
+\pagestyle{plain}
+
+\begin{abstract}
+Urban commuters in Smartgart face chronic congestion from rigid signal timing, stop-and-go shockwaves, occluded intersection hazards, and degraded perception in adverse weather, alongside rising cybersecurity risks to connected infrastructure. We propose \textbf{SmartMesh}, a self-organizing Vehicle-to-Everything (V2X) architecture that jointly optimizes traffic flow and cooperative urban safety without a single point of failure. SmartMesh organizes Smartgart into a three-tier hybrid MAPE-K control hierarchy: vehicles execute local Cooperative Adaptive Cruise Control (CACC) and onboard safety loops; intersection Roadside Units (RSUs) coordinate via information sharing, pulse-coupled signal synchronization, and Cooperative Perception Messages (CPMs) that protect vulnerable road users (VRUs) and legacy vehicles; and a district broker enforces global corridor policies while allowing autonomous edge fallback. Equipped with supervised anomaly detection, runtime formal safety shields, and Context-Feature Models, SmartMesh delivers resilient, self-protecting, and smoother urban mobility.
+\end{abstract}
+
+\IEEEpeerreviewmaketitle
+
+\section{Introduction and Problem Statement}
+
+Urban mobility in Smartgart suffers from two coupled failure modes that siloed vehicular or roadside technologies fail to resolve simultaneously. First, \emph{traffic flow inefficiency} stems from static or time-of-day traffic signal plans designed around historical averages~\cite{Prothmann2011}. When temporary roadworks, accidents, or stadium events alter demand, precomputed ``green waves'' collapse, queuing vehicles across upstream junctions. Simultaneously, uncoordinated human braking amplifies minor speed perturbations into backward-propagating stop-and-go shockwaves that waste energy and road capacity.
+
+Second, \emph{safety and infrastructure trust gaps} endanger drivers and vulnerable road users (VRUs) such as pedestrians and cyclists. Line-of-sight onboard sensors struggle with occluded cross-traffic, sudden multi-car braking upstream, and adverse weather (fog, heavy rain, or low-sun glare). Furthermore, Smartgart's streets will host mixed traffic for years: unconnected legacy vehicles and pedestrians carrying no V2X transponders remain invisible to cooperative maneuvers unless sensed by ambient infrastructure~\cite{Weiser1991}. Conversely, over-reliance on external V2X signals introduces severe operational hazards if a roadside sensor drifts or an attacker injects spoofed hazard warnings.
+
+Optimizing throughput alone can tighten headways and shorten clearance intervals at the expense of safety, whereas conservative isolated safety stops degrade corridor flow. \textbf{SmartMesh} co-designs flow and safety in a single self-organizing, context-aware system tailored to Smartgart's interdisciplinary Smart Traffic initiative.
+
+\section{System Architecture and Distributed Coordination}
+
+SmartMesh adopts a hybrid three-tier architecture grounded in Weyns et al.'s patterns for decentralized control~\cite{Weyns2013}, illustrated in Fig.~\ref{fig:arch}. Rather than streaming raw sensor data to a distant cloud---which violates sub-50~ms safety deadlines---SmartMesh places fast feedback loops at the physical point of interaction and reserves global coordination for supervisory timescales.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+    font=\scriptsize,
+    >=Stealth,
+    tierbox/.style={draw, rounded corners=4pt, thick, inner sep=5pt},
+    tierbar/.style={rounded corners=2pt, align=center, font=\scriptsize\bfseries, inner sep=2pt, rotate=90, anchor=center},
+    nodebox/.style={draw, rounded corners=2pt, fill=white, align=center, inner sep=3.5pt, minimum height=1.8em},
+    shield/.style={draw=shieldBorder, fill=shieldRed, rounded corners=2pt, align=center, inner sep=3pt, font=\scriptsize\bfseries},
+    link/.style={->, thick},
+    bilink/.style={<->, thick}
+]
+
+% Tier 3: District Supervisory Layer
+\node[nodebox, draw=tierDistBorder, text width=5.6cm] (distBroker) {
+    \textbf{District Supervisory Broker}\\
+    Regional Planning \& Hierarchical Control\\
+    MQTT/TLS $\cdot$ Chandy--Lamport Snapshots
+};
+\node[nodebox, draw=tierDistBorder, right=1.3cm of distBroker, text width=5.6cm] (distPolicy) {
+    \textbf{Corridor Policy \& Audit Engine}\\
+    Utility Weights $\cdot$ Emergency Preemption\\
+    Canary ML Policy Rollout
+};
+\draw[bilink, tierDistBorder] (distBroker) -- (distPolicy);
+
+% Tier 2: Intersection Edge Layer
+\node[nodebox, draw=tierEdgeBorder, below=1.45cm of distBroker, xshift=-0.55cm, text width=4.3cm] (rsuA) {
+    \textbf{Intersection RSU $A$ (Edge)}\\
+    Local MAPE-K $\cdot$ RL + MPC Signal\\
+    CPM Fusion (LiDAR/Radar/Cam)
+};
+\node[shield, below=0.2cm of rsuA, text width=4.3cm] (shieldA) {
+    Safety Shield + PKI Anomaly Detector
+};
+
+\node[nodebox, draw=tierEdgeBorder, right=1.4cm of rsuA, text width=4.3cm] (rsuB) {
+    \textbf{Intersection RSU $B$ (Peer)}\\
+    Coordinated Control \& Info Sharing\\
+    Firefly Sync $\cdot$ Sequencer Multicast
+};
+\node[shield, below=0.2cm of rsuB, text width=4.3cm] (shieldB) {
+    Watchdog + Circuit-Breaker Fallback
+};
+
+\node[nodebox, draw=tierEdgeBorder, right=0.85cm of rsuB, text width=3.1cm] (iot) {
+    \textbf{Roadside IoT Sensors}\\
+    Road Friction $\cdot$ Weather\\
+    CoAP (Constrained Nodes)
+};
+
+\draw[bilink, tierEdgeBorder] (rsuA) -- node[above, font=\tiny, align=center]{Fiber / 5G\\Pheromone \& Queue} (rsuB);
+\draw[link, tierEdgeBorder] (iot) -- node[above, font=\tiny]{CoAP} (rsuB);
+
+% Tier 1: Vehicle & VRU Layer
+\node[nodebox, draw=tierVehBorder, below=1.25cm of shieldA, xshift=0.0cm, text width=4.3cm] (vehC) {
+    \textbf{Connected Vehicles (OBUs)}\\
+    Local MAPE-K $\cdot$ CACC (5--10~m, Boids)\\
+    CFM Dynamic Binding $\cdot$ Dead Reckoning
+};
+\node[nodebox, draw=tierVehBorder, right=1.4cm of vehC, text width=4.3cm] (vru) {
+    \textbf{Legacy Vehicles \& VRUs}\\
+    Unconnected Cars $\cdot$ Cyclists $\cdot$ Pedestrians\\
+    Detected via RSU CPMs / Opt.\ BLE-UWB
+};
+\node[nodebox, draw=tierVehBorder, right=0.85cm of vru, text width=3.1cm] (act) {
+    \textbf{Physical Actuators}\\
+    Signal Heads $\cdot$ Variable\\
+    Message Signs $\cdot$ Brake/Steer
+};
+
+\draw[bilink, dashed, tierVehBorder] (vehC) -- node[above, font=\tiny, align=center]{V2X / BLE-UWB\\VRU Safety} (vru);
+
+% Left-side rotated vertical tier bars aligned on common left axis
+\path let \p1=(rsuA.west), \p2=(distBroker.center) in
+  node[tierbar, text=tierDistBorder] (t3bar) at (\x1-0.55cm, \y2) {Tier 3: District\\{\tiny\normalfont Macro (s--min)}};
+\path let \p1=(rsuA.west), \p2=($(rsuA.north)!0.5!(shieldA.south)$) in
+  node[tierbar, text=tierEdgeBorder] (t2bar) at (\x1-0.55cm, \y2) {Tier 2: Edge RSUs\\{\tiny\normalfont 10--200~ms fallback}};
+\path let \p1=(rsuA.west), \p2=(vehC.center) in
+  node[tierbar, text=tierVehBorder] (t1bar) at (\x1-0.55cm, \y2) {Tier 1: Road Users\\{\tiny\normalfont Real-time ($<$10~ms)}};
+
+\begin{scope}[on background layer]
+\node[tierbox, draw=tierDistBorder, fill=tierDist, inner ysep=6pt, fit=(t3bar)(distBroker)(distPolicy)(iot.east |- distBroker.north)] (tier3) {};
+\node[tierbox, draw=tierEdgeBorder, fill=tierEdge, fit=(t2bar)(rsuA)(shieldA)(rsuB)(shieldB)(iot)] (tier2) {};
+\node[tierbox, draw=tierVehBorder, fill=tierVeh, inner ysep=6pt, fit=(t1bar)(vehC)(vru)(act)] (tier1) {};
+\end{scope}
+
+% Cross-tier connections attached cleanly to outer tier borders with crisp gap labels
+\draw[bilink, tierDistBorder] ($(distBroker.south |- tier3.south)+(-0.4,0)$) -- node[left, font=\tiny, align=right]{MQTT/TLS\\Policies \& Snapshots} ($(distBroker.south |- tier2.north)+(-0.4,0)$);
+\draw[bilink, tierDistBorder] ($(distPolicy.south |- tier3.south)+(-0.6,0)$) -- node[right, font=\tiny, align=left]{Utility Weights\\Canary Models} ($(distPolicy.south |- tier2.north)+(-0.6,0)$);
+
+\draw[bilink, tierEdgeBorder] ($(shieldA.south |- tier2.south)$) -- node[right, font=\tiny, align=left]{C-V2X PC5: CPMs,\\Phase \& Hazard Alerts} ($(vehC.north |- tier1.north)$);
+\draw[link, dashed, tierEdgeBorder] ($(vru.north |- tier2.south)+(-0.5,0)$) -- node[left, font=\tiny, align=right]{Sensing \&\\VMS Warnings} ($(vru.north |- tier1.north)+(-0.5,0)$);
+\draw[link, tierEdgeBorder] ($(act.north |- tier2.south)+(-0.2,0)$) -- node[right, font=\tiny, align=left]{Verified Phase\\Commands} ($(act.north |- tier1.north)+(-0.2,0)$);
+
+\end{tikzpicture}
+\caption{\textbf{SmartMesh Three-Tier Architecture.} Hybrid decentralization combines Regional Planning and Hierarchical Control (Tier~3~$\leftrightarrow$~Tier~2), Coordinated Control and Information Sharing across peer Roadside Units (RSUs), and autonomous real-time MAPE-K loops in On-Board Units (OBUs). Abbreviations: CACC = Cooperative Adaptive Cruise Control; CFM = Context-Feature Model; CoAP = Constrained Application Protocol; CPM = Cooperative Perception Message; ML = Machine Learning; MPC = Model Predictive Control; MQTT = Message Queuing Telemetry Transport; PKI = Public Key Infrastructure; RL = Reinforcement Learning; VMS = Variable Message Sign; VRU = Vulnerable Road User.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Hybrid Control and Decentralization Patterns}
+
+Following Weyns et al.~\cite{Weyns2013}, SmartMesh pairs four complementary patterns across its tiers:
+\begin{itemize}
+    \item \emph{Regional Planning and Hierarchical Control (Tier~3 $\rightarrow$ Tier~2):} A district broker aggregates corridor demand and disseminates multi-objective utility weights and emergency vehicle preemption policies. Hierarchy resolves conflicts when global emergency routing overrides local intersection throughput.
+    \item \emph{Coordinated Control (Tier~2 peers):} Neighboring RSUs exchange queue lengths, predicted outflows, and digital pheromone metrics over fiber/5G to co-optimize phase splits without waiting for Tier~3.
+    \item \emph{Information Sharing (Tier~2 $\leftrightarrow$ Tier~1 and V2V):} Connected vehicles broadcast kinematic state and braking events while RSUs share Cooperative Perception Messages (CPMs); each vehicle retains autonomous local planning authority for immediate collision avoidance.
+\end{itemize}
+This hybrid layout matches the trade-offs identified in~\cite{Weyns2013}: Tier~1--2 autonomy guarantees high responsiveness, scalability, and fault tolerance during backhaul outages, whereas Tier~3 maintains global corridor consistency.
+
+\subsection{Distributed Systems Primitives}
+
+Because vehicle clusters are highly dynamic, SmartMesh relies on lightweight distributed coordination protocols:
+\begin{itemize}
+    \item \emph{Decentralized Bootstrapping:} Entering OBUs discover nearby peers and the governing RSU via periodic location-tagged RSU discovery beacons over C-V2X PC5 / IEEE~802.11p, avoiding reliance on central DNS lookups.
+    \item \emph{Membership and Implicit Leave Detection:} Platoon members and neighboring RSUs emit periodic heartbeats carrying compact state snapshots. Missing heartbeats trigger implicit leave detection: vehicles widen gaps safely back to standalone Adaptive Cruise Control (ACC)~\cite{Bergenhem2012}, and a backup peer RSU assumes coordination.
+    \item \emph{Fitness-Based Leader Election:} Each CACC platoon elects a leader using a multi-criteria fitness function $f(v)$ combining kinematic stability (lead position), onboard sensor health, compute headroom, and remaining route overlap, falling back to ring/ID tie-breaking among adjacent nodes.
+    \item \emph{Ordered Group Communication:} Urgent braking and hazard warnings use low-latency causal multicast so downstream cars receive cause-before-effect alerts without head-of-line blocking, whereas intersection slot reservations and signal phase transitions use RSU-sequenced totally ordered multicast to prevent conflicting allocations.
+\end{itemize}
+
+\section{Self-Adaptive Control and Core Mechanisms}
+
+Each SmartMesh tier executes a continuous Monitor--Analyze--Plan--Execute over Knowledge (MAPE-K) loop~\cite{Kephart2003, Krupitzer2015} across physical, virtual, and logical context dimensions.
+
+\subsection{Monitoring and Context-Aware Cooperative Perception}
+
+SmartMesh fuses three classes of sensors to observe both vehicle kinematics and ambient conditions:
+\begin{itemize}
+    \item \emph{Physical sensors:} Onboard LiDAR, millimeter-wave radar, cameras, wheel-speed/IMU sensors (supporting GNSS-denied dead reckoning in tunnels), plus roadside weather, road-friction, and thermal/radar detectors.
+    \item \emph{Virtual and logical sensors:} Queue-length estimators, estimated time-to-collision (TTC), available V2X channel bandwidth (measured via passive frame-loss observation to avoid probing interference), and inferred black-ice or VRU-crossing risk.
+\end{itemize}
+To bridge mixed traffic, Tier~2 RSUs fuse intersection radar/LiDAR/camera feeds into standardized CPMs describing the position and velocity vectors of occluded pedestrians, cyclists, and legacy vehicles. Constrained roadside IoT sensors publish telemetry via CoAP, while RSU-to-district telemetry uses MQTT over TLS. For corridor-wide incident forensics and load balancing without halting traffic, RSUs periodically trigger Chandy--Lamport distributed snapshots~\cite{Chandy1985} using marker messages over FIFO inter-RSU links to record consistent global cuts of queue states and in-transit coordination messages.
+
+\subsection{Analysis, Reasoning, and Bio-Inspired Learning}
+
+The Analyze and Plan stages blend formal runtime models, control theory, bio-inspired self-organization, and machine learning:
+
+\subsubsection{Context-Feature Models (CFMs) and Root-Cause Analysis}
+To manage combinatorial operating conditions cleanly, OBUs and RSUs evaluate a runtime Context-Feature Model with dynamic binding (Fig.~\ref{fig:cfm}). Context triggers---such as low visibility (fog/glare), V2X integrity anomalies, or high traffic density---automatically rebind active features without human intervention. When delays or sensor discrepancies arise, a lightweight dependency graph performs root-cause analysis to distinguish a malfunctioning roadside detector from an actual downstream accident before triggering adaptation.
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+    font=\scriptsize,
+    >=Stealth,
+    root/.style={draw=tierDistBorder, fill=tierDist, rounded corners=2pt, align=center, inner sep=3.5pt, font=\scriptsize\bfseries},
+    feat/.style={draw=tierEdgeBorder, fill=tierEdge, rounded corners=2pt, align=center, inner sep=3pt},
+    leaf/.style={draw=gray!70, fill=white, rounded corners=2pt, align=center, inner sep=2.5pt, font=\tiny},
+    ctx/.style={draw=cfmCtxBorder, fill=cfmCtx, rounded corners=2pt, align=center, inner sep=3pt, font=\tiny},
+    mand/.style={-{Circle[fill=black, length=3.5pt]}, thick},
+    alt/.style={-{Circle[fill=white, length=3.5pt]}, thick},
+    trig/.style={->, dashed, cfmCtxBorder, thick}
+]
+
+\node[root] (sm) {SmartMesh Runtime Configuration};
+
+\node[feat, below=0.55cm of sm, xshift=-2.85cm] (drv) {Driving\\Mode};
+\node[feat, below=0.55cm of sm] (perc) {Perception\\Mode};
+\node[feat, below=0.55cm of sm, xshift=2.85cm] (sig) {Signal\\Control};
+
+\draw[mand] (sm.south) -- (drv.north);
+\draw[mand] (sm.south) -- (perc.north);
+\draw[mand] (sm.south) -- (sig.north);
+
+% Alternative subfeatures
+\node[leaf, below=0.55cm of drv, xshift=-0.58cm] (cacc) {CACC\\Platoon};
+\node[leaf, below=0.55cm of drv, xshift=0.58cm] (acc) {ACC /\\Advisory};
+
+\node[leaf, below=0.55cm of perc, xshift=-0.62cm] (all) {Vision+\\LiDAR+V2X};
+\node[leaf, below=0.55cm of perc, xshift=0.62cm] (wet) {Radar+\\RSU CPM};
+
+\node[leaf, below=0.55cm of sig, xshift=-0.58cm] (coord) {Coord.\\RL+MPC};
+\node[leaf, below=0.55cm of sig, xshift=0.58cm] (local) {Isolated\\Fallback};
+
+\draw[alt] ($(drv.south)+(-0.12,0)$) -- (cacc.north);
+\draw[alt] ($(drv.south)+(0.12,0)$) -- (acc.north);
+\draw[alt] ($(perc.south)+(-0.12,0)$) -- (all.north);
+\draw[alt] ($(perc.south)+(0.12,0)$) -- (wet.north);
+\draw[alt] ($(sig.south)+(-0.12,0)$) -- (coord.north);
+\draw[alt] ($(sig.south)+(0.12,0)$) -- (local.north);
+
+% Context trigger band
+\node[ctx, below=0.45cm of drv, yshift=-1.1cm, text width=2.45cm] (c1) {\textbf{Ctx: V2X Fault/Spoof}\\Rebinds $\rightarrow$ ACC};
+\node[ctx, below=0.45cm of perc, yshift=-1.1cm, text width=2.45cm] (c2) {\textbf{Ctx: Fog / Glare}\\Rebinds $\rightarrow$ Radar+CPM};
+\node[ctx, below=0.45cm of sig, yshift=-1.1cm, text width=2.45cm] (c3) {\textbf{Ctx: Backhaul Loss}\\Rebinds $\rightarrow$ Local MPC};
+
+\draw[trig] (c1.north) -- (acc.south);
+\draw[trig] (c2.north) -- (wet.south);
+\draw[trig] (c3.north) -- (local.south);
+
+\end{tikzpicture}%
+}
+\caption{\textbf{Dynamic Context-Feature Model (CFM).} Solid circles denote mandatory groups; open circles denote mutually exclusive (XOR) alternatives. Dashed purple arrows show runtime context triggers dynamically rebinding features under V2X anomalies, adverse weather, or network partitions.}
+\label{fig:cfm}
+\end{figure}
+
+\subsubsection{Multi-Objective Utility, Control, and Bio-Inspired Coordination}
+Intersection and vehicle planners maximize a composite utility function balancing throughput, safety margin, and energy consumption:
+\begin{equation}
+\begin{aligned}
+U &= w_1 \cdot \text{Throughput} + w_2 \cdot \text{SafetyMargin} \\
+  &\quad - w_3 \cdot \text{Delay} - w_4 \cdot \text{Energy},
+\end{aligned}
+\end{equation}
+where Tier~3 adjusts weights $(w_1,\dots,w_4)$ by time of day or incident status while enforcing minimum safety floors. Planning combines three paradigms:
+\begin{enumerate}
+    \item \emph{Organic RL + MPC Signal Control:} Extending Organic Traffic Control~\cite{Prothmann2011}, each RSU pairs Multi-Agent Q-learning for green-phase selection with short-horizon Model Predictive Control (MPC) to smooth incoming platoon arrivals.
+    \item \emph{Bio-Inspired Flow Emergence:} Neighboring RSUs use firefly-inspired pulse-coupled phase synchronization so dynamic green waves emerge along shifting commuter corridors without fixed timetables. Congested links emit digital \emph{evaporating pheromones} (decayed over time to prevent stale routes) guiding upstream OBUs onto alternative arterials.
+    \item \emph{Boids-Inspired CACC Platooning:} Following Reynolds' flocking rules (cohesion, separation, alignment)~\cite{Reynolds1987} augmented with V2V braking broadcasts, connected vehicles maintain tight 5--10~m gaps in CACC platoons~\cite{Bergenhem2012}, increasing lane capacity and damping shockwaves.
+\end{enumerate}
+
+\subsubsection{Self-Protection and Self-Healing}
+Because spoofed V2X frames or faulty roadside sensors could induce false emergency braking, each RSU and OBU runs a lightweight supervised anomaly detector (decision-tree/random-forest classifier tuned for high recall on safety anomalies) paired with physical cross-sensor plausibility checks (comparing claimed V2X kinematics against radar/LiDAR tracks and neighbor consensus). Nodes violating plausibility receive reduced trust scores and are quarantined until healed.
+
+\subsection{Safe Execution and Resilience}
+
+To bridge planning and physical actuation safely, SmartMesh applies three adaptation techniques: \emph{parameter adaptation} (green-phase splits, headway time gaps, advisory speeds), \emph{structural adaptation} (platoon split/merge, RSU leader failover, CFM perception switch), and \emph{context adaptation} (updating roadside variable message signs for unconnected legacy drivers).
+
+Because physical traffic actuations are irreversible once executed, SmartMesh incorporates strict execution safeguards:
+\begin{itemize}
+    \item \emph{Correctness-by-Construction Safety Shield:} Before any RL/MPC signal plan reaches traffic light relays, a deterministic verifier checks formal safety invariants (no conflicting orthogonal greens, guaranteed yellow/all-red clearance, and minimum pedestrian crossing intervals).
+    \item \emph{Runtime Watchdog and Circuit Breakers:} External watchdog timers monitor actuation deadlines; transient link drops trigger bounded retries, while persistent RSU faults or cyber anomalies trip circuit breakers that isolate the compromised node.
+    \item \emph{Compensation Actions, Canary Rollouts, and Human Escalation:} On fault detection, compensation actions smoothly expand CACC gaps to standalone sensor-only ACC~\cite{Bergenhem2012} or revert signals to fixed fail-safe timing. New ML/RL policies roll out via canary corridors before city-wide deployment, and unresolvable multi-sensor conflicts escalate to human traffic operators in Tier~3.
+\end{itemize}
+
+Table~\ref{tab:taxonomy} summarizes how SmartMesh maps onto Krupitzer et al.'s taxonomy~\cite{Krupitzer2015} and fulfills the four Self-CHOP properties~\cite{Kephart2003}.
+
+\begin{table}[t]
+\caption{SmartMesh Mapping to SOAS Taxonomy~\cite{Krupitzer2015} and Self-CHOP~\cite{Kephart2003}}
+\label{tab:taxonomy}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Dimension / Property} & \textbf{SmartMesh Realization} \\
+\midrule
+Time (\emph{when?}) & Proactive (MPC traffic/weather forecasting, pheromone decay) \& Reactive (sudden-braking/VRU CPM alerts, anomaly quarantine). \\
+Reason (\emph{why?}) & Context (congestion, fog, VRU entry), Technical Resources (V2X packet loss, RSU failure), User Goals (emergency vehicle, route change). \\
+Level (\emph{where?}) & Infrastructure (C-V2X/5G, CoAP/MQTT), Middleware (MAPE-K, snapshots), Ensemble (RSUs + CACC platoons). \\
+Technique (\emph{what?}) & Parameter (phase splits, gaps), Structural (platoon join/split, CFM mode switch, leader failover), Context (VMS advisories). \\
+Control (\emph{how?}) & Hybrid: Hierarchical/Regional (Tier~3~$\leftrightarrow$~2), Coordinated (Tier~2), Info Sharing (OBUs); Models, Rules, Utility, RL+MPC. \\
+\midrule
+\textbf{Self-Configuration} & Zero-touch RSU bootstrapping, fitness-based platoon leader election, dynamic CFM feature rebinding. \\
+\textbf{Self-Healing} & Heartbeat implicit-leave detection, backup RSU failover, graceful CACC-to-ACC degradation, dependency-graph fault isolation. \\
+\textbf{Self-Optimization} & Firefly emergent green waves, RL+MPC signal tuning, stigmergic rerouting, aerodynamic CACC platooning. \\
+\textbf{Self-Protection} & Supervised ML V2X anomaly detection, physical plausibility checks, circuit breakers, formal Safety Shield invariants. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Technological Gaps, Feasibility, and Impact}
+
+\begin{table*}[t]
+\caption{Smartgart Three-Phase Deployment Roadmap and Target Key Performance Indicators (KPIs)}
+\label{tab:roadmap}
+\begin{tabularx}{\textwidth}{@{}llXX@{}}
+\toprule
+\textbf{Phase} & \textbf{Horizon} & \textbf{Deployment Scope} & \textbf{Target Impact KPIs} \\
+\midrule
+Phase 1 & Months 1--12 & Pilot corridor edge RSUs, CoAP road-weather IoT nodes, and CPM VRU broadcasts on one high-accident arterial. & Occluded-VRU hazard alert latency $<$50~ms; zero safety-shield invariant violations. \\
+Phase 2 & Months 13--24 & Firefly pulse-coupled + RL/MPC signals, Boids CACC platooning for connected fleets, PKI anomaly shields. & 20--30\% lower average intersection delay~\cite{Prothmann2011}; $\ge$25\% fewer stop-and-go shockwaves. \\
+Phase 3 & Months 25--36 & City-wide Tier~3 District Broker optimization, canary ML policy rollouts, Chandy--Lamport audit logging. & $<$2~s automated RSU/platoon failover; sustained corridor throughput under incident rerouting. \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+While SmartMesh builds on proven foundations (C-V2X, LiDAR/radar fusion, MQTT/CoAP, and RL/MPC), full city-wide deployment in Smartgart requires capabilities that remain immature or unavailable today:
+\begin{enumerate}
+    \item \emph{Sub-10~ms V2X Reliability in Dense Mixed Traffic:} Current C-V2X PC5 / IEEE~802.11p links suffer channel congestion at high vehicle density, while 15--20-year legacy vehicle lifespans prolong mixed-fleet transition. Missing capability: deterministic congestion-aware scheduling and ultra-low-cost retrofit V2X beacons.
+    \item \emph{Certifiable Runtime Verification for Learning Controllers:} Deep RL policies remain difficult to certify under ISO~26262 / SOTIF when pedestrians behave unpredictably. Missing capability: formal safety-shield synthesis for non-stationary open-world VRU trajectories.
+    \item \emph{Privacy-Preserving All-Weather Edge Perception:} High-resolution roadside LiDAR/thermal sensors remain costly and raise GDPR concerns if raw video leaves the RSU. Missing capability: affordable solid-state all-weather sensors with hardware-enforced on-device anonymization.
+    \item \emph{Line-Rate Zero-Trust V2X Misbehavior Revocation:} Cross-OEM PKI credential validation and sub-second revocation under intermittent backhaul are not yet standardized at municipal scale. Missing capability: decentralized consensus-based local revocation lists.
+    \item \emph{Multi-Stakeholder Liability Governance:} Automated cooperative maneuvers blur legal liability across Smartgart Automotive, municipal signal operators, and human drivers. Missing capability: standardized tamper-evident Chandy--Lamport audit logs accepted by regulators.
+\end{enumerate}
+
+\newpage
+To de-risk investment, SmartMesh proposes a three-phase Smartgart rollout evaluated against concrete key performance indicators (KPIs) in Table~\ref{tab:roadmap}. \emph{Phase~1 (Months~1--12)} deploys edge RSUs, CoAP weather sensors, and VRU CPM broadcasts along one high-accident arterial; \emph{Phase~2 (Months~13--24)} activates firefly/RL-MPC signal synchronization, CACC platooning for connected fleets, and anomaly shields; \emph{Phase~3 (Months~25--36)} scales to city-wide District Broker optimization and canary policy learning.
+
+\section{Conclusion}
+
+SmartMesh transforms Smartgart's road network from isolated, timetable-bound intersections into a cohesive, self-organizing cyber-physical system. By combining hybrid MAPE-K control~\cite{Weyns2013, Krupitzer2015}, bio-inspired signal synchronization and CACC platooning~\cite{Prothmann2011, Reynolds1987, Bergenhem2012}, infrastructure-assisted VRU perception, and formal runtime safety shields, SmartMesh resolves the tension between urban throughput and cooperative safety while gracefully surviving faults, adverse weather, and cyber threats.
+
+\bibliographystyle{IEEEtran}
+\bibliography{literature}
+
+\end{document}
